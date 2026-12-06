@@ -1,0 +1,116 @@
+# ESPHome Bluetooth proxy for a Yale Linus L2 Lite (or any Bluetooth lock) in Home Assistant.
+#
+# Tested on an ESP32 DevKit V1 (ESP32-D0WD-V3, 4 MB flash, CP2102 USB) with ESPHome 2026.11.
+# Put the board 1-3 m from the lock, with line of sight, and NOT inside a metal case:
+# a metal case dropped the lock's signal from -66 dBm to -94 dBm in our tests.
+#
+# Secrets live in secrets.yaml (see secrets.yaml.example), which is not committed.
+
+substitutions:
+  name: yale-ble-proxy
+  friendly_name: Yale BLE Proxy
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf          # recommended for Bluetooth proxies (less RAM use than Arduino)
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key   # Home Assistant asks for this key when you add the device
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# No Wi-Fi credentials in the firmware: set them after flashing with Improv over USB
+# (https://web.esphome.io → Connect → Configure Wi-Fi) or by joining the hotspot below.
+# The board must be on the same network as Home Assistant.
+wifi:
+  ap:
+    ssid: "${friendly_name}"
+
+captive_portal:
+improv_serial:
+
+esp32_ble_tracker:
+  scan_parameters:
+    # Listen all the time. With ESPHome's defaults (30 ms out of every 320 ms) the proxy
+    # only heard ~9% of the time and missed most of the lock's advertisements.
+    interval: 1100ms
+    window: 1100ms
+    active: true
+
+bluetooth_proxy:
+  active: true             # lets Home Assistant connect to the lock through the board
+
+button:
+  - platform: restart
+    name: "Restart"
+  - platform: safe_mode
+    name: "Safe mode"
+  # Wipes Wi-Fi and every saved setting; the board opens its hotspot again
+  - platform: factory_reset
+    id: factory_reset_button
+    name: "Factory reset"
+    entity_category: config
+
+# Blue on-board LED (GPIO2): blinks while there is no Wi-Fi or no Home Assistant connection
+status_led:
+  pin:
+    number: GPIO2
+    ignore_strapping_warning: true
+
+# Event entity in Home Assistant, for automations (e.g. "click → lock the door")
+event:
+  - platform: template
+    id: button_event
+    name: "Button"
+    event_types:
+      - click
+      - double_click
+
+# The board's BOOT button (GPIO0) is free once the board has started
+binary_sensor:
+  - platform: gpio
+    id: boot_button
+    internal: true
+    pin:
+      number: GPIO0
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on_off: 30ms   # ignore contact bounce
+    on_multi_click:
+      - timing:                # double click
+          - ON for at most 1s
+          - OFF for at most 0.5s
+          - ON for at most 1s
+          - OFF for at least 0.2s
+        then:
+          - event.trigger:
+              id: button_event
+              event_type: double_click
+      - timing:                # single click
+          - ON for at most 1s
+          - OFF for at least 0.5s
+        then:
+          - event.trigger:
+              id: button_event
+              event_type: click
+      - timing:                # hold 10 s: forget Wi-Fi and go back to the hotspot
+          - ON for at least 10s
+        then:
+          - logger.log:
+              format: "Button held for 10 s: factory reset"
+              level: WARN
+          - button.press: factory_reset_button

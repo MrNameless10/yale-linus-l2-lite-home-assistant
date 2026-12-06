@@ -1,0 +1,17 @@
+# ESPHome
+esphome/secrets.yaml
+.esphome/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# macOS
+.DS_Store
