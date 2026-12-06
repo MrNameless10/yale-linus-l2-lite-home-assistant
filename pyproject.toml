@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yale-l2lite"
+version = "0.1.0"
+description = "Keypad codes and activity log for the Yale Linus L2 Lite smart lock over Bluetooth, on top of yalexs-ble"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = []
+keywords = ["yale", "linus", "l2 lite", "smart lock", "bluetooth", "ble", "home assistant", "esphome", "yalexs-ble", "keypad"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Home Automation",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+
+[project.urls]
+Homepage = "https://github.com/MrNameless10/yale-linus-l2-lite-home-assistant"
+Issues = "https://github.com/MrNameless10/yale-linus-l2-lite-home-assistant/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yale_l2lite"]
+
+[tool.pytest.ini_options]
+testpaths = ["src", "tests"]
+addopts = "--doctest-modules --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C4", "PT", "RET"]
+
+[tool.mypy]
+strict = true
+packages = ["yale_l2lite", "tests"]
+mypy_path = "src"
