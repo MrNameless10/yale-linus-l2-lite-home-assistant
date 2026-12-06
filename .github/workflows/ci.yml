@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        # yalexs-ble is not a dependency; it is installed here so the compatibility tests run.
+        run: pip install -e ".[dev]" "yalexs-ble==4.1.2"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest -ra
+
+  esphome:
+    name: ESPHome config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "esphome==2026.11.1"
+      - name: Throwaway secrets
+        working-directory: esphome
+        run: |
+          key=$(python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())")
+          printf 'api_encryption_key: "%s"\nota_password: "ci"\n' "$key" > secrets.yaml
+      - run: esphome config esphome/yale-ble-proxy.yaml
